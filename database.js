@@ -1,28 +1,37 @@
-const sqlite3 = require('sqlite3').verbose();
-const path = require('path');
+require('dotenv').config();
+const { Pool } = require('pg');
 
-const dbPath = path.resolve(__dirname, 'database.sqlite');
-const db = new sqlite3.Database(dbPath, (err) => {
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Cho phép kết nối SSL (thường Render và các dịch vụ cloud yêu cầu)
+    ssl: {
+        rejectUnauthorized: false
+    }
+});
+
+// Kiểm tra kết nối
+pool.connect((err, client, release) => {
     if (err) {
-        console.error('Lỗi khi kết nối database', err.message);
+        console.error('Lỗi khi kết nối đến PostgreSQL', err.stack);
     } else {
-        console.log('Đã kết nối thành công đến database SQLite.');
+        console.log('Đã kết nối thành công đến database PostgreSQL.');
         
-        // Tạo bảng users nếu chưa tồn tại
+        // Tạo bảng users nếu chưa tồn tại (Dùng SERIAL cho PostgreSQL)
         const createTableQuery = `
             CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                phone TEXT,
+                id SERIAL PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                email VARCHAR(255) NOT NULL UNIQUE,
+                phone VARCHAR(50),
                 address TEXT,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `;
         
-        db.run(createTableQuery, (err) => {
+        client.query(createTableQuery, (err, result) => {
+            release();
             if (err) {
-                console.error('Lỗi khi tạo bảng', err.message);
+                console.error('Lỗi khi tạo bảng users', err.stack);
             } else {
                 console.log('Bảng users đã sẵn sàng.');
             }
@@ -30,4 +39,4 @@ const db = new sqlite3.Database(dbPath, (err) => {
     }
 });
 
-module.exports = db;
+module.exports = pool;
